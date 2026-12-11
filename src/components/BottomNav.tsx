@@ -22,7 +22,7 @@ export function BottomNav({ role }: { role: "owner" | "cleaner" }) {
   const isActive = (href: string) => (href === "/" ? path === "/" : path === href || (path.startsWith(href + "/") && href !== "/odrzavanje/nova"));
   return (
     <nav
-      className="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-line grid pt-2 px-1"
+      className="fixed bottom-0 inset-x-0 mx-auto max-w-xl z-20 bg-white border-t border-line grid pt-2 px-1"
       style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, paddingBottom: "max(14px, env(safe-area-inset-bottom))" }}
     >
       {items.map(({ href, label, Icon }) => {

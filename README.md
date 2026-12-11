@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Apartmani ZLS
 
-## Getting Started
+Aplikacija (PWA) za vođenje apartmana: dolasci i odlasci iz Rentlia, raspored čišćenja za servis
+i popis održavanja s fotografijama. Radi na mobitelu kao instalirana aplikacija („Dodaj na početni zaslon”).
 
-First, run the development server:
+**Tehnologija:** Next.js 16 · Supabase (baza, prijava, fotografije) · Vercel (hosting + dnevna sinkronizacija)
+
+## Ekrani
+
+| Vlasnici (Josip, Ivana) | Servis za čišćenje |
+| --- | --- |
+| Danas, Kalendar, Čišćenje, Održavanje, Objekti, Postavke | Moji zadaci, Prijavi problem |
+
+## Kako radi
+
+- **Rentlio** (samo čitanje): rezervacije stižu odmah preko webhooka, a svako jutro u 5 h aplikacija
+  ih ponovno povuče (Vercel Cron → `/api/rentlio/sync`). Ključ je samo u varijabli `RENTLIO_API_KEY` na Vercelu.
+- **Čišćenja** nastaju automatski: svaki odlazak gosta = jedno čišćenje od odjave (10:00) do prijave
+  idućeg gosta (15:00). Servis potvrđuje, počinje i završava čišćenje u aplikaciji.
+- **WhatsApp**: na ekranu Čišćenje tipka „Pošalji raspored servisu” otvara WhatsApp s gotovom porukom i poveznicom.
+- **Prijava**: e-mail + lozinka. Prvi korisnik postaje vlasnik; ostale dodaje vlasnik u Postavkama.
+  Prijava kodom s e-maila radi tek kad se u Supabaseu postavi vlastiti SMTP (besplatni Supabase e-mail šalje samo članovima tima).
+- **Uloge i sigurnost**: pravila pristupa su u bazi (RLS). Servis ne vidi imena gostiju ni rezervacije.
+- **Jezik**: hrvatski; zajednički nazivi su u `src/i18n/hr.ts` radi lakšeg dodavanja jezika.
+
+## Postavljanje (jednom)
+
+1. **Supabase** → SQL Editor → zalijepi i pokreni `supabase/migrations/0001_init.sql`.
+2. **Supabase** → Authentication → Users → *Add user* → *Create new user* (svoj e-mail + lozinka, *Auto Confirm*). Taj korisnik postaje vlasnik.
+3. **Vercel** → *Add New Project* → uvezi ovaj repozitorij → upiši varijable iz `.env.example` → *Deploy*.
+4. **Supabase** → Authentication → URL Configuration → *Site URL* = adresa s Vercela.
+5. **Rentlio** → napravi novi API ključ (upiši ga samo u Vercel) i dodaj webhook na `https://<adresa>/api/rentlio/webhook` s tokenom iz `RENTLIO_WEBHOOK_TOKEN`.
+6. U aplikaciji: **Objekti** → za svaki apartman odaberi Rentlio jedinicu → **Postavke** → *Sinkroniziraj sada*.
+
+## Razvoj
 
 ```bash
+cp .env.example .env.local   # upiši vrijednosti
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Promjene baze idu kao nove datoteke u `supabase/migrations/` (npr. `0002_….sql`).

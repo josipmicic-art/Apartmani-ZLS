@@ -40,6 +40,15 @@ export async function sendCode(_: LoginState, form: FormData): Promise<LoginStat
   return { step: "code", email, info: "Poslali smo ti e-mail. Upiši kod iz poruke ili klikni poveznicu." };
 }
 
+export async function signInPassword(_: LoginState, form: FormData): Promise<LoginState> {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const password = String(form.get("password") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { step: "email", email, error: "Pogrešan e-mail ili lozinka." };
+  redirect("/");
+}
+
 export async function verifyCode(_: LoginState, form: FormData): Promise<LoginState> {
   const email = String(form.get("email") ?? "");
   const token = String(form.get("code") ?? "").replace(/\s/g, "");
@@ -53,4 +62,13 @@ export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/prijava");
+}
+
+export async function changePassword(_: { error?: string; ok?: string }, form: FormData): Promise<{ error?: string; ok?: string }> {
+  const password = String(form.get("password") ?? "");
+  if (password.length < 8) return { error: "Lozinka mora imati barem 8 znakova." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: error.message };
+  return { ok: "Lozinka je promijenjena." };
 }
