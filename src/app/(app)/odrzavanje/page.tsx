@@ -25,6 +25,7 @@ export default async function Odrzavanje({ searchParams }: { searchParams: Promi
   );
   const open = items.filter((i) => i.status !== "rijeseno");
   const total = open.reduce((s, i) => s + (Number(i.estimate_eur) || 0), 0);
+  const spent = items.reduce((s, i) => s + (Number(i.actual_eur) || 0), 0);
   const thumbs = await signedUrls(supabase, items.map((i) => i.item_photos[0]?.path).filter(Boolean));
   const year = new Date().getFullYear() + (new Date().getMonth() >= 9 ? 1 : 0);
 
@@ -40,8 +41,9 @@ export default async function Odrzavanje({ searchParams }: { searchParams: Promi
         </div>
       </Header>
       <main className="px-5 flex flex-col gap-3">
-        <div className="text-sm text-muted">
-          {open.length} {open.length === 1 ? "otvorena stavka" : open.length < 5 && open.length > 0 ? "otvorene stavke" : "otvorenih stavki"} · procjena <span className="font-semibold text-ink">{eur(total)}</span>
+        <div className="text-sm text-muted flex justify-between gap-2 flex-wrap">
+          <span>{open.length} {open.length === 1 ? "otvorena stavka" : open.length < 5 && open.length > 0 ? "otvorene stavke" : "otvorenih stavki"} · procjena <span className="font-semibold text-ink">{eur(total)}</span>{spent ? <> · potrošeno <span className="font-semibold text-ink">{eur(spent)}</span></> : null}</span>
+          <Link href="/odrzavanje/troskovi" className="text-olive-dark underline">Troškovi ›</Link>
         </div>
         {items.length === 0 && <p className="text-sm text-muted">Nema stavki. Dodaj prvu tipkom +.</p>}
         {items.map((it) => {
@@ -58,7 +60,7 @@ export default async function Odrzavanje({ searchParams }: { searchParams: Promi
                 <span className="text-[13px] text-muted truncate">
                   {[um.get(it.unit_id)?.name, it.room.toLowerCase(), hr.kind[it.kind].toLowerCase()].filter(Boolean).join(" · ")}
                 </span>
-                <span className="text-[13px] text-muted">{done ? hr.priority[it.priority] : hr.itemStatus[it.status]}{it.estimate_eur != null ? ` · ${eur(Number(it.estimate_eur))}` : ""}</span>
+                <span className="text-[13px] text-muted">{done ? hr.priority[it.priority] : hr.itemStatus[it.status]}{it.actual_eur != null ? ` · plaćeno ${eur(Number(it.actual_eur))}` : it.estimate_eur != null ? ` · ${eur(Number(it.estimate_eur))}` : ""}</span>
               </span>
               {done ? <Badge tone="sage">Riješeno</Badge> : <Badge tone={priorityTone[it.priority]}>{hr.priority[it.priority]}</Badge>}
             </Link>

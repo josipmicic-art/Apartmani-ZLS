@@ -8,6 +8,7 @@ export type FormState = { error?: string };
 
 function fields(form: FormData) {
   const num = String(form.get("estimate_eur") ?? "").replace(",", ".").trim();
+  const act = String(form.get("actual_eur") ?? "").replace(",", ".").trim();
   return {
     unit_id: String(form.get("unit_id") ?? ""),
     title: String(form.get("title") ?? "").trim(),
@@ -16,6 +17,7 @@ function fields(form: FormData) {
     priority: String(form.get("priority") ?? "prije_sezone"),
     description: String(form.get("description") ?? "").trim(),
     estimate_eur: num ? Number(num) : null,
+    actual_eur: act ? Number(act) : null,
     due_date: String(form.get("due_date") ?? "") || null,
     assignee: String(form.get("assignee") ?? "").trim(),
   };
@@ -27,6 +29,7 @@ export async function createItem(_: FormState, form: FormData): Promise<FormStat
   if (!f.title) return { error: "Upiši naslov." };
   if (!f.unit_id) return { error: "Odaberi apartman." };
   if (f.estimate_eur != null && Number.isNaN(f.estimate_eur)) return { error: "Procjena mora biti broj." };
+  if (f.actual_eur != null && Number.isNaN(f.actual_eur)) return { error: "Stvarni trošak mora biti broj." };
   const { data, error } = await supabase
     .from("maintenance_items")
     .insert({ ...f, created_by: profile.id })
@@ -49,6 +52,7 @@ export async function updateItem(id: string, _: FormState, form: FormData): Prom
   const { supabase } = await requireOwner();
   const f = fields(form);
   if (!f.title) return { error: "Upiši naslov." };
+  if (f.actual_eur != null && Number.isNaN(f.actual_eur)) return { error: "Stvarni trošak mora biti broj." };
   const { error } = await supabase.from("maintenance_items").update(f).eq("id", id);
   if (error) return { error: error.message };
   revalidatePath(`/odrzavanje/${id}`);
@@ -60,6 +64,18 @@ export async function setItemStatus(id: string, status: "otvoreno" | "u_tijeku" 
   await supabase.from("maintenance_items")
     .update({ status, resolved_at: status === "rijeseno" ? new Date().toISOString() : null })
     .eq("id", id);
+  revalidatePath(`/odrzavanje/${id}`);
+  revalidatePath("/odrzavanje");
+}
+
+export async function resolveWithCost(id: string, form: FormData) {
+  const { supabase } = await requireOwner();
+  const act = String(form.get("actual_eur") ?? "").replace(",", ".").trim();
+  const actual = act ? Number(act) : null;
+  await supabase.from("maintenance_items").update({
+    status: "rijeseno", resolved_at: new Date().toISOString(),
+    ...(actual != null && !Number.isNaN(actual) ? { actual_eur: actual } : {}),
+  }).eq("id", id);
   revalidatePath(`/odrzavanje/${id}`);
   revalidatePath("/odrzavanje");
 }

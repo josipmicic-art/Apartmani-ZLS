@@ -63,7 +63,10 @@ export function ItemForm({ action, units, item, withPhotos, simple, defaultUnit,
           <label className="label">Rok
             <input name="due_date" type="date" defaultValue={item?.due_date ?? ""} className="field" />
           </label>
-          <label className="label col-span-2">Zadužen
+          <label className="label">Stvarni trošak (€)
+            <input name="actual_eur" inputMode="decimal" defaultValue={item?.actual_eur ?? ""} className="field" placeholder="kad je plaćeno" />
+          </label>
+          <label className="label">Zadužen
             <input name="assignee" defaultValue={item?.assignee} className="field" placeholder="npr. Josip" />
           </label>
         </div>

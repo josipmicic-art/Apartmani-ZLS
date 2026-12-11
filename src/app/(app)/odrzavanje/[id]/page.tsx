@@ -10,7 +10,7 @@ import { Header } from "@/components/Header";
 import { PhotoInput } from "@/components/PhotoInput";
 import { SubmitButton } from "@/components/SubmitButton";
 import { hr } from "@/i18n/hr";
-import { addComment, addPhotos, deleteItem, setItemStatus } from "../actions";
+import { addComment, addPhotos, deleteItem, resolveWithCost, setItemStatus } from "../actions";
 import type { ItemComment, ItemPhoto, MaintenanceItem, Profile } from "@/lib/types";
 
 export default async function Stavka({ params }: { params: Promise<{ id: string }> }) {
@@ -78,9 +78,11 @@ export default async function Stavka({ params }: { params: Promise<{ id: string 
         <dl className="grid grid-cols-2 gap-px bg-line border border-line m-0">
           {[
             ["Procjena", eur(it.estimate_eur != null ? Number(it.estimate_eur) : null)],
+            ["Stvarni trošak", eur(it.actual_eur != null ? Number(it.actual_eur) : null)],
             ["Rok", it.due_date ? shortDate(it.due_date) : "–"],
             ["Zadužen", it.assignee || "–"],
             ["Idući gost", nextGuest ?? "–"],
+            ["Prijavljeno", shortDate(it.created_at.slice(0, 10))],
           ].map(([k, v]) => (
             <div key={k} className="bg-white px-3.5 py-3">
               <dt className="text-xs text-muted">{k}</dt>
@@ -111,7 +113,12 @@ export default async function Stavka({ params }: { params: Promise<{ id: string 
               <form action={boundStatus("u_tijeku")}><SubmitButton className="btn-outline w-full">Označi „u tijeku”</SubmitButton></form>
             )}
             {it.status !== "rijeseno" ? (
-              <form action={boundStatus("rijeseno")}><SubmitButton className="btn-primary w-full">Označi riješeno</SubmitButton></form>
+              <form action={resolveWithCost.bind(null, id)} className="flex gap-2 items-end">
+                <label className="label w-32">Stvarni trošak (€)
+                  <input name="actual_eur" inputMode="decimal" defaultValue={it.actual_eur ?? it.estimate_eur ?? ""} className="field" />
+                </label>
+                <SubmitButton className="btn-primary flex-1">Označi riješeno</SubmitButton>
+              </form>
             ) : (
               <form action={boundStatus("otvoreno")}><SubmitButton className="btn-outline w-full">Ponovno otvori</SubmitButton></form>
             )}

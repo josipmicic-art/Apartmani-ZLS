@@ -20,6 +20,12 @@ export function SettingsForm({ settings }: { settings: Record<string, string> })
           <input name="checkin_time" type="time" defaultValue={settings.checkin_time || "15:00"} className="field" />
         </label>
       </div>
+      <label className="label">Check-lista čišćenja (jedna stavka po retku)
+        <textarea name="cleaning_checklist" rows={8} defaultValue={settings.cleaning_checklist} className="field py-2" />
+      </label>
+      <label className="label">Potrošni materijal (jedna stavka po retku)
+        <textarea name="supply_items" rows={8} defaultValue={settings.supply_items} className="field py-2" />
+      </label>
       {state.error && <p role="alert" className="text-sm text-rust m-0">{state.error}</p>}
       {state.ok && <p role="status" className="text-sm text-sage m-0">{state.ok}</p>}
       <button className="btn-primary" disabled={pending}>{pending ? "Spremam…" : "Spremi postavke"}</button>

@@ -1,7 +1,7 @@
 import { siteUrl } from "@/lib/site";
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
-import { getSettings, getUnits, unitMap } from "@/lib/data";
+import { getSettings, getUnits, lines, unitMap } from "@/lib/data";
 import { addDays, monthTitle, shortDate, startOfMonth, daysInMonth, todayISO, weekdayLong, weekdayShort, timeOf } from "@/lib/dates";
 import { cleaningWindow, eur } from "@/lib/format";
 import { Badge, cleaningTone } from "@/components/Badge";
@@ -18,14 +18,17 @@ export default async function Ciscenje({ searchParams }: { searchParams: Promise
   const today = todayISO();
   const month = /^\d{4}-\d{2}$/.test(m ?? "") ? `${m}-01` : startOfMonth(today);
   const monthEnd = addDays(month, daysInMonth(month));
-  const [units, settings, res, weekRes] = await Promise.all([
+  const [units, settings, res, weekRes, supplyRes] = await Promise.all([
     getUnits(supabase),
     getSettings(supabase),
     supabase.from("cleanings").select("*").gte("date", month).lt("date", monthEnd).neq("status", "canceled").order("window_start"),
     supabase.from("cleanings").select("*").gte("date", today).lt("date", addDays(today, 8)).neq("status", "canceled").neq("status", "done").order("window_start"),
+    supabase.from("supply_requests").select("id", { count: "exact", head: true }).eq("status", "nedostaje"),
   ]);
+  const supplyCount = supplyRes.count ?? 0;
   const um = unitMap(units);
   const list = (res.data ?? []) as Cleaning[];
+  const checklistItems = lines(settings.cleaning_checklist);
   const price = Number(String(settings.cleaning_price_per_m2 ?? "").replace(",", "."));
   const m2 = list.reduce((s, c) => s + Number(c.area_m2 || 0), 0);
   const upcoming = list.filter((c) => c.status !== "done");
@@ -64,6 +67,13 @@ export default async function Ciscenje({ searchParams }: { searchParams: Promise
           <div className="bg-white px-3 py-3"><div className="text-xs text-muted">Iznos</div><div className="font-serif text-2xl">{price ? eur(Math.round(m2 * price * 100) / 100) : "– €"}</div>
             <Link href="/postavke" className="text-xs text-olive-dark underline">{price ? `${eur(price)}/m²` : "upiši cijenu/m²"}</Link></div>
         </div>
+
+        <Link href="/nabava" className="card flex justify-between items-center">
+          <span className="text-[15px]">Potrošni materijal</span>
+          <span className={`text-sm ${supplyCount ? "text-rust font-semibold" : "text-muted"}`}>
+            {supplyCount ? `za nabavu: ${supplyCount}` : "ništa ne nedostaje"} ›
+          </span>
+        </Link>
 
         <a href={waHref} target="_blank" rel="noreferrer" className="btn-outline">
           <IconWhatsApp /> Pošalji raspored servisu (WhatsApp)
@@ -104,13 +114,14 @@ export default async function Ciscenje({ searchParams }: { searchParams: Promise
           <section className="flex flex-col gap-2.5">
             <h2 className="h-section mt-1.5">Završeno</h2>
             {done.map((c) => (
-              <div key={c.id} className="bg-white border border-line px-4 py-3 flex justify-between items-center gap-2">
+              <Link key={c.id} href={`/ciscenje/${c.id}`} className="bg-white border border-line px-4 py-3 flex justify-between items-center gap-2">
                 <span className="flex flex-col gap-0.5">
                   <span className="text-[15px]">{um.get(c.unit_id)?.name}</span>
-                  <span className="text-[13px] text-muted">{[`${weekdayShort(c.date)} ${shortDate(c.date)}`, c.cleaner_name, timeOf(c.done_at)].filter(Boolean).join(" · ")}</span>
+                  <span className="text-[13px] text-muted">{[`${weekdayShort(c.date)} ${shortDate(c.date)}`, c.cleaner_name, timeOf(c.done_at),
+                    checklistItems.length ? `✓ ${(c.checklist ?? []).filter((i) => checklistItems.includes(i)).length}/${checklistItems.length}` : null].filter(Boolean).join(" · ")}</span>
                 </span>
                 <Badge tone="sage">Gotovo</Badge>
-              </div>
+              </Link>
             ))}
           </section>
         )}

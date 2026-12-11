@@ -20,3 +20,7 @@ export async function getSettings(db: SupabaseClient): Promise<Record<string, st
 export function unitMap(units: Unit[]) {
   return new Map(units.map((u) => [u.id, u]));
 }
+
+export function lines(value: string | undefined): string[] {
+  return (value ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+}

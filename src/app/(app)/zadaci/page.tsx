@@ -1,16 +1,21 @@
 import Link from "next/link";
 import { requireMember } from "@/lib/auth";
-import { getUnits, unitMap } from "@/lib/data";
+import { getSettings, getUnits, lines, unitMap } from "@/lib/data";
+import { signedUrls } from "@/lib/photos";
+import { Checklist } from "@/components/Checklist";
+import { PhotoInput } from "@/components/PhotoInput";
+import { SupplyForm } from "@/components/SupplyForm";
+import { reportSupplies } from "../nabava/actions";
 import { addDays, shortDate, timeOf, todayISO, weekdayLong } from "@/lib/dates";
 import { Badge, cleaningTone } from "@/components/Badge";
 import { HeroHeader } from "@/components/Header";
 import { IconAlert } from "@/components/Icons";
 import { SubmitButton } from "@/components/SubmitButton";
 import { hr, guests } from "@/i18n/hr";
-import { setCleaningStatus } from "../ciscenje/actions";
+import { addCleaningPhotos, saveChecklist, setCleaningStatus } from "../ciscenje/actions";
 import { signOut } from "@/app/prijava/actions";
 import { PasswordForm } from "@/components/PasswordForm";
-import type { Cleaning } from "@/lib/types";
+import type { Cleaning, CleaningPhoto, SupplyRequest } from "@/lib/types";
 
 function windowText(c: Cleaning) {
   const from = `Od ${timeOf(c.window_start)}`;
@@ -23,14 +28,24 @@ export default async function Zadaci({ searchParams }: { searchParams: Promise<{
   const { supabase, profile } = await requireMember();
   const { prijavljeno } = await searchParams;
   const today = todayISO();
-  const [units, res] = await Promise.all([
+  const [units, settings, res] = await Promise.all([
     getUnits(supabase),
+    getSettings(supabase),
     supabase.from("cleanings").select("*").gte("date", today).lt("date", addDays(today, 15))
       .neq("status", "canceled").order("window_start"),
   ]);
   const um = unitMap(units);
   const all = (res.data ?? []) as Cleaning[];
   const todays = all.filter((c) => c.date === today);
+  const checklistItems = lines(settings.cleaning_checklist);
+  const catalog = lines(settings.supply_items);
+  const [photoRes, supplyRes] = await Promise.all([
+    todays.length ? supabase.from("cleaning_photos").select("*").in("cleaning_id", todays.map((c) => c.id)).order("created_at") : Promise.resolve({ data: [] }),
+    supabase.from("supply_requests").select("*").eq("status", "nedostaje"),
+  ]);
+  const photos = (photoRes.data ?? []) as CleaningPhoto[];
+  const photoUrls = await signedUrls(supabase, photos.map((p) => p.path));
+  const missing = (supplyRes.data ?? []) as SupplyRequest[];
   const later = all.filter((c) => c.date !== today && c.status !== "done");
   const byDay = new Map<string, Cleaning[]>();
   later.forEach((c) => byDay.set(c.date, [...(byDay.get(c.date) ?? []), c]));
@@ -78,12 +93,41 @@ export default async function Zadaci({ searchParams }: { searchParams: Promise<{
                   <SubmitButton className="btn-primary min-h-[52px] text-base">Počni čišćenje</SubmitButton>
                 </form>
               )}
+              {(c.status === "in_progress" || c.status === "done") && checklistItems.length > 0 && (
+                <Checklist items={checklistItems} done={c.checklist ?? []} readOnly={c.status === "done"}
+                  onSave={saveChecklist.bind(null, c.id)} />
+              )}
+              {(c.status === "in_progress" || c.status === "done") && (
+                <div className="flex flex-col gap-2">
+                  {photos.some((p) => p.cleaning_id === c.id) && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {photos.filter((p) => p.cleaning_id === c.id).map((p) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img key={p.id} src={photoUrls.get(p.path)} alt="Gotov apartman" className="w-full aspect-square object-cover bg-sand" />
+                      ))}
+                    </div>
+                  )}
+                  <form action={addCleaningPhotos.bind(null, c.id)} className="flex flex-col gap-2">
+                    <PhotoInput compact label="Fotografiraj gotov apartman" />
+                    <SubmitButton className="btn-outline min-h-[44px] text-sm" pendingText="Spremam…">Spremi fotografije</SubmitButton>
+                  </form>
+                </div>
+              )}
               {c.status === "in_progress" && (
                 <form action={setCleaningStatus.bind(null, c.id, "done")}>
                   <SubmitButton className="btn-primary w-full min-h-[52px] text-base">Završi čišćenje</SubmitButton>
                 </form>
               )}
               {c.status === "done" && <p className="text-sm text-sage m-0">Završeno u {timeOf(c.done_at)}{c.cleaner_name ? ` · ${c.cleaner_name}` : ""}</p>}
+              <details className="border-t border-line pt-2">
+                <summary className="cursor-pointer text-sm text-olive-dark min-h-[36px]">
+                  Nedostaje li nešto?{missing.filter((m) => m.unit_id === c.unit_id).length ? ` (prijavljeno: ${missing.filter((m) => m.unit_id === c.unit_id).length})` : ""}
+                </summary>
+                <div className="pt-2">
+                  <SupplyForm action={reportSupplies.bind(null, c.unit_id)} catalog={catalog}
+                    missing={missing.filter((m) => m.unit_id === c.unit_id).map((m) => m.item)} />
+                </div>
+              </details>
             </div>
           );
         })}

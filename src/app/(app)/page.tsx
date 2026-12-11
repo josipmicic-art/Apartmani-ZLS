@@ -26,14 +26,16 @@ export default async function Danas() {
 
   const today = todayISO();
   const tomorrow = addDays(today, 1);
-  const [units, resv, cleanings, urgent] = await Promise.all([
+  const [units, resv, cleanings, urgent, supplies] = await Promise.all([
     getUnits(supabase),
     supabase.from("reservations").select("*").eq("canceled", false)
       .or(`arrival.in.(${today},${tomorrow}),departure.in.(${today},${tomorrow})`),
     supabase.from("cleanings").select("*, checkout:reservations!cleanings_checkout_reservation_id_fkey(guest_name)")
       .eq("date", today).neq("status", "canceled").order("window_start"),
     supabase.from("maintenance_items").select("*").eq("priority", "hitno").neq("status", "rijeseno").order("created_at"),
+    supabase.from("supply_requests").select("id", { count: "exact", head: true }).eq("status", "nedostaje"),
   ]);
+  const supplyCount = supplies.count ?? 0;
   const um = unitMap(units);
   const reservations = (resv.data ?? []) as Reservation[];
   const departures = reservations.filter((r) => r.departure === today);
@@ -107,6 +109,13 @@ export default async function Danas() {
             </Link>
           );
         })}
+
+        {supplyCount > 0 && (
+          <Link href="/nabava" className="card flex justify-between items-center">
+            <span className="text-[15px]">Potrošni materijal za nabavu</span>
+            <span className="text-sm text-rust font-semibold">{supplyCount} ›</span>
+          </Link>
+        )}
 
         <h2 className="h-section mt-1.5">Sutra, {shortDate(tomorrow)}</h2>
         <div className="text-sm text-muted leading-relaxed">

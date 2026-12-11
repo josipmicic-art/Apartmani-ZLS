@@ -35,3 +35,20 @@ export async function createManualCleaning(_: { error?: string }, form: FormData
   revalidatePath("/ciscenje");
   redirect("/ciscenje");
 }
+
+export async function saveChecklist(id: string, items: string[]) {
+  const { supabase } = await requireMember();
+  await supabase.rpc("cleaning_set_checklist", { p_id: id, p_items: items });
+  revalidatePath("/ciscenje");
+}
+
+export async function addCleaningPhotos(id: string, form: FormData) {
+  const { supabase, profile } = await requireMember();
+  const { uploadPhotos } = await import("@/lib/photos");
+  const paths = await uploadPhotos(supabase, `cleanings/${id}`, form.getAll("photos") as File[]);
+  if (paths.length) {
+    await supabase.from("cleaning_photos").insert(paths.map((path) => ({ cleaning_id: id, path, created_by: profile.id })));
+  }
+  revalidatePath("/zadaci");
+  revalidatePath(`/ciscenje/${id}`);
+}

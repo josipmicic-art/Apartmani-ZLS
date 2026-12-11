@@ -8,7 +8,7 @@ export type State = { error?: string; ok?: string };
 
 export async function saveSettings(_: State, form: FormData): Promise<State> {
   const { supabase } = await requireOwner();
-  const rows = ["cleaning_price_per_m2", "cleaning_whatsapp", "checkout_time", "checkin_time"].map((key) => ({
+  const rows = ["cleaning_price_per_m2", "cleaning_whatsapp", "checkout_time", "checkin_time", "cleaning_checklist", "supply_items"].map((key) => ({
     key, value: String(form.get(key) ?? "").trim(),
   }));
   const { error } = await supabase.from("settings").upsert(rows);
