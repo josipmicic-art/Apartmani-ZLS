@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site";
 import { requireOwner } from "@/lib/auth";
 import { getSettings } from "@/lib/data";
 import { Header } from "@/components/Header";
@@ -19,7 +20,7 @@ export default async function Postavke() {
   ]);
   const people = (peopleRes.data ?? []) as Profile[];
   const logs = (logRes.data ?? []) as { id: number; source: string; ok: boolean; message: string; created_at: string }[];
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = siteUrl();
   const keySet = Boolean(process.env.RENTLIO_API_KEY);
   const fmt = (ts: string) => new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", dateStyle: "short", timeStyle: "short" }).format(new Date(ts));
 

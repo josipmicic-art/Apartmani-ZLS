@@ -1,4 +1,5 @@
 "use server";
+import { siteUrl } from "@/lib/site";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,7 +19,7 @@ export async function sendCode(_: LoginState, form: FormData): Promise<LoginStat
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!email.includes("@")) return { step: "email", email, error: "Upiši ispravnu e-mail adresu." };
   const supabase = await createClient();
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = siteUrl();
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {

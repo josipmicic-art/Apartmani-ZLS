@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site";
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
 import { getSettings, getUnits, unitMap } from "@/lib/data";
@@ -34,7 +35,7 @@ export default async function Ciscenje({ searchParams }: { searchParams: Promise
 
   // WhatsApp poruka servisu s rasporedom za idućih 7 dana
   const week = (weekRes.data ?? []) as Cleaning[];
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const site = siteUrl();
   const waText = [
     "Pozdrav! Raspored čišćenja za idućih 7 dana:",
     ...week.map((c) => `• ${weekdayShort(c.date)} ${shortDate(c.date)} – ${um.get(c.unit_id)?.name}, ${cleaningWindow(c)}${c.next_adults ? `, ${guests(c.next_adults, c.next_children)}` : ""}`),

@@ -27,7 +27,7 @@ i popis održavanja s fotografijama. Radi na mobitelu kao instalirana aplikacija
 
 1. **Supabase** → SQL Editor → zalijepi i pokreni `supabase/migrations/0001_init.sql`.
 2. **Supabase** → Authentication → Users → *Add user* → *Create new user* (svoj e-mail + lozinka, *Auto Confirm*). Taj korisnik postaje vlasnik.
-3. **Vercel** → *Add New Project* → uvezi ovaj repozitorij → upiši varijable iz `.env.example` → *Deploy*.
+3. **Vercel** → *Add New Project* → uvezi ovaj repozitorij → upiši varijable iz `.env.example` (adresa aplikacije se prepoznaje sama) → *Deploy*.
 4. **Supabase** → Authentication → URL Configuration → *Site URL* = adresa s Vercela.
 5. **Rentlio** → napravi novi API ključ (upiši ga samo u Vercel) i dodaj webhook na `https://<adresa>/api/rentlio/webhook` s tokenom iz `RENTLIO_WEBHOOK_TOKEN`.
 6. U aplikaciji: **Objekti** → za svaki apartman odaberi Rentlio jedinicu → **Postavke** → *Sinkroniziraj sada*.
