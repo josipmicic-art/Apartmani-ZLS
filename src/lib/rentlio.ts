@@ -123,6 +123,7 @@ export async function upsertReservation(
 ): Promise<string | null> {
   const cancelSet = await canceledStatuses();
   const { data: unit } = await db.from("units").select("id").eq("rentlio_unit_id", r.unitsId).maybeSingle();
+  if (!unit) return null; // rezervacija nije za naše apartmane
   const canceled = opts.forceCanceled || (r.status != null && cancelSet.has(r.status));
   const row = {
     rentlio_id: r.id,
@@ -157,10 +158,15 @@ export async function syncReservations(db: SupabaseClient, source: "cron" | "man
       order_by: "arrivalDate",
       order_direction: "ASC",
     });
-    const relevant = rows.filter((r) => unixToISODate(r.departureDate) >= from);
+    // Račun može voditi i tuđe objekte: spremamo samo rezervacije naših (povezanih) apartmana.
+    const { data: linked } = await db.from("units").select("rentlio_unit_id").not("rentlio_unit_id", "is", null);
+    const ours = new Set((linked ?? []).map((u: { rentlio_unit_id: number }) => Number(u.rentlio_unit_id)));
+    const relevant = rows.filter((r) => ours.has(Number(r.unitsId)) && unixToISODate(r.departureDate) >= from);
     for (const r of relevant) await upsertReservation(db, r);
     await regenerateCleanings(db);
-    const msg = `Sinkronizirano ${relevant.length} rezervacija.`;
+    const msg = ours.size
+      ? `Sinkronizirano ${relevant.length} rezervacija.`
+      : "Nijedan apartman nije povezan s Rentlio jedinicom (Objekti → apartman → Rentlio jedinica).";
     await db.from("sync_log").insert({ source, ok: true, message: msg });
     return { ok: true, message: msg };
   } catch (e) {

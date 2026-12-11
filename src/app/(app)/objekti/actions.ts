@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/auth";
 import { uploadPhotos } from "@/lib/photos";
+import { syncReservations } from "@/lib/rentlio";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export type State = { error?: string };
 
@@ -52,9 +54,9 @@ export async function saveUnit(id: string | null, _: State, form: FormData): Pro
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Fotografija nije spremljena." };
   }
-  // poveži postojeće rezervacije s apartmanom
+  // nakon povezivanja odmah povuci rezervacije
   if (row.rentlio_unit_id) {
-    await supabase.from("reservations").update({ unit_id: unitId }).eq("rentlio_unit_id", row.rentlio_unit_id);
+    await syncReservations(createAdminClient(), "manual");
   }
   revalidatePath("/objekti");
   redirect("/objekti");
