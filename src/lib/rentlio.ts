@@ -80,6 +80,12 @@ export async function rentlioDiagnostics(): Promise<string> {
   const lines = [`/properties → ${describe(props)}`];
   const first = rowsOf<{ id: number }>(props)[0];
   if (first) lines.push(`/properties/${first.id}/units → ${describe(await rentlioGet<unknown>(`/properties/${first.id}/units`))}`);
+  const from = addDays(todayISO(), -30);
+  const to = addDays(todayISO(), 365);
+  const resv = await rentlioGet<unknown>("/reservations", { dateFrom: from, dateTo: to, perPage: 5 });
+  lines.push(`/reservations (${from} – ${to}) → ${describe(resv)}`);
+  const r0 = rowsOf<Record<string, unknown>>(resv)[0];
+  if (r0) lines.push(`prva rezervacija: unitsId=${r0.unitsId}, propertiesId=${r0.propertiesId}, unitName=${JSON.stringify(r0.unitName ?? "")}`);
   return lines.join("\n");
 }
 
