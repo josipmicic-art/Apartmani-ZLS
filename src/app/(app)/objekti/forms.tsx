@@ -27,7 +27,7 @@ export function UnitForm({ action, unit, properties, defaultProperty, rentlioUni
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {photoUrl && <img src={photoUrl} alt="" className="w-full aspect-[16/9] object-cover" />}
+      {photoUrl && <img src={photoUrl} alt="" className="w-full aspect-[4/3] object-cover" />}
       <PhotoInput compact label={photoUrl ? "Zamijeni fotografiju" : "Dodaj fotografiju apartmana"} />
       <label className="label">Objekt
         <select name="property_id" defaultValue={unit?.property_id ?? defaultProperty ?? properties[0]?.id} className="field">

@@ -36,8 +36,8 @@ export default async function Objekti() {
                   <Link key={u.id} href={`/objekti/apartman/${u.id}`} className="bg-white border border-line flex flex-col">
                     {photo
                       // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src={photo} alt={u.name} className="w-full aspect-[16/9] object-cover" />
-                      : <span className="w-full aspect-[16/9] bg-sand flex items-center justify-center text-sm text-muted">Fotografija apartmana</span>}
+                      ? <img src={photo} alt={u.name} className="w-full aspect-[4/3] object-cover" />
+                      : <span className="w-full aspect-[4/3] bg-sand flex items-center justify-center text-sm text-muted">Fotografija apartmana</span>}
                     <span className="px-4 py-3 flex flex-col gap-1.5">
                       <span className="flex justify-between items-baseline">
                         <span className="font-serif text-xl">{u.name}</span>
