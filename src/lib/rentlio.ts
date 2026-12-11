@@ -18,7 +18,6 @@ async function rentlioGet<T>(path: string, params: Record<string, string | numbe
   return res.json() as Promise<T>;
 }
 
-interface ListResponse<T> { data: T[]; total?: number; perPage?: number }
 
 export interface RentlioUnit { id: number; propertiesId: number; name: string }
 interface RentlioProperty { id: number; name: string }
@@ -39,16 +38,49 @@ export interface RentlioReservation {
 }
 interface RentlioStatus { id: number; name: string }
 
+/** Izvuci popis iz odgovora bez obzira na omotač ({data: [...]}, [...], {items: [...]}…). */
+function rowsOf<T>(res: unknown): T[] {
+  if (Array.isArray(res)) return res as T[];
+  if (res && typeof res === "object") {
+    const o = res as Record<string, unknown>;
+    for (const k of ["data", "items", "results", "properties", "units", "reservations"]) {
+      if (Array.isArray(o[k])) return o[k] as T[];
+      if (o[k] && typeof o[k] === "object" && Array.isArray((o[k] as Record<string, unknown>).data)) {
+        return (o[k] as Record<string, unknown>).data as T[];
+      }
+    }
+  }
+  return [];
+}
+
 async function listAll<T>(path: string, params: Record<string, string | number> = {}): Promise<T[]> {
   const out: T[] = [];
   for (let page = 1; page <= 50; page++) {
-    const res = await rentlioGet<ListResponse<T>>(path, { ...params, page });
-    const rows = res.data ?? [];
+    const res = await rentlioGet<unknown>(path, { ...params, page });
+    const rows = rowsOf<T>(res);
     out.push(...rows);
-    const total = res.total ?? out.length;
+    const total = (res as { total?: number })?.total ?? out.length;
     if (rows.length === 0 || out.length >= total) break;
   }
   return out;
+}
+
+/** Dijagnostika za Postavke: što Rentlio vraća (bez osobnih podataka). */
+export async function rentlioDiagnostics(): Promise<string> {
+  const describe = (res: unknown) => {
+    if (Array.isArray(res)) return `popis (${res.length})`;
+    if (res && typeof res === "object") {
+      return "{" + Object.entries(res as Record<string, unknown>)
+        .map(([k, v]) => `${k}: ${Array.isArray(v) ? `popis(${v.length})` : typeof v === "object" && v ? "objekt" : JSON.stringify(v)}`)
+        .join(", ") + "}";
+    }
+    return String(res);
+  };
+  const props = await rentlioGet<unknown>("/properties");
+  const lines = [`/properties → ${describe(props)}`];
+  const first = rowsOf<{ id: number }>(props)[0];
+  if (first) lines.push(`/properties/${first.id}/units → ${describe(await rentlioGet<unknown>(`/properties/${first.id}/units`))}`);
+  return lines.join("\n");
 }
 
 export async function listRentlioUnits(): Promise<(RentlioUnit & { propertyName: string })[]> {
@@ -68,8 +100,7 @@ async function canceledStatuses(): Promise<Set<number>> {
   const fromEnv = (process.env.RENTLIO_CANCELED_STATUSES ?? "").split(",").map((s) => Number(s.trim())).filter(Boolean);
   const set = new Set<number>(fromEnv);
   try {
-    const res = await rentlioGet<ListResponse<RentlioStatus> | RentlioStatus[]>("/reservations/statuses");
-    const rows = Array.isArray(res) ? res : res.data ?? [];
+    const rows = rowsOf<RentlioStatus>(await rentlioGet<unknown>("/reservations/statuses"));
     rows.filter((s) => /cancel|otkaz|storn/i.test(s.name)).forEach((s) => set.add(s.id));
   } catch {
     // ako popis statusa nije dostupan, oslanjamo se na webhook "reservation-canceled" i varijablu okruženja

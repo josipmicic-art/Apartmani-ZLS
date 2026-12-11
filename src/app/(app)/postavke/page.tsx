@@ -6,7 +6,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { hr } from "@/i18n/hr";
 import { signOut } from "@/app/prijava/actions";
 import { runSync, setRole } from "./actions";
-import { AddMemberForm, SettingsForm } from "./forms";
+import { AddMemberForm, RentlioCheck, SettingsForm } from "./forms";
 import { PasswordForm } from "@/components/PasswordForm";
 import type { Profile } from "@/lib/types";
 
@@ -67,6 +67,7 @@ export default async function Postavke() {
             )}
             {site && <span className="text-muted break-all">Webhook adresa: {site}/api/rentlio/webhook</span>}
           </div>
+          <RentlioCheck />
           <form action={runSync}><SubmitButton className="btn-outline w-full" pendingText="Sinkroniziram…">Sinkroniziraj sada</SubmitButton></form>
           {logs.map((l) => (
             <div key={l.id} className="text-[13px] flex gap-2">

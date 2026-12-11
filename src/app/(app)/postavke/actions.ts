@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { syncReservations } from "@/lib/rentlio";
+import { rentlioDiagnostics, syncReservations } from "@/lib/rentlio";
 
 export type State = { error?: string; ok?: string };
 
@@ -53,3 +53,12 @@ export async function runSync() {
   revalidatePath("/", "layout");
 }
 
+
+export async function checkRentlio(): Promise<State> {
+  await requireOwner();
+  try {
+    return { ok: await rentlioDiagnostics() };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}

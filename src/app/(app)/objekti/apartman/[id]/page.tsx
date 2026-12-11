@@ -26,6 +26,7 @@ export default async function ApartmanPage({ params, searchParams }: {
   let rentlioError: string | null = null;
   try {
     rentlioUnits = (await listRentlioUnits()).map((u) => ({ id: u.id, label: `${u.name} (${u.propertyName})` }));
+    if (!rentlioUnits.length) rentlioError = "Rentlio nije vratio nijednu jedinicu. Otvori Postavke → Provjeri vezu s Rentliom.";
   } catch (e) {
     rentlioError = e instanceof Error ? e.message : "Rentlio nije dostupan.";
   }

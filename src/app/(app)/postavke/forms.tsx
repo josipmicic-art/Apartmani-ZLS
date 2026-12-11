@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { addMember, saveSettings, type State } from "./actions";
+import { addMember, checkRentlio, saveSettings, type State } from "./actions";
 
 export function SettingsForm({ settings }: { settings: Record<string, string> }) {
   const [state, action, pending] = useActionState<State, FormData>(saveSettings, {});
@@ -44,6 +44,17 @@ export function AddMemberForm() {
       {state.error && <p role="alert" className="text-sm text-rust m-0">{state.error}</p>}
       {state.ok && <p role="status" className="text-sm text-sage m-0">{state.ok}</p>}
       <button className="btn-outline" disabled={pending}>{pending ? "Dodajem…" : "Dodaj"}</button>
+    </form>
+  );
+}
+
+export function RentlioCheck() {
+  const [state, action, pending] = useActionState<State, FormData>(checkRentlio, {});
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <button className="btn-outline" disabled={pending}>{pending ? "Provjeravam…" : "Provjeri vezu s Rentliom"}</button>
+      {state.error && <p role="alert" className="text-sm text-rust m-0 break-all">{state.error}</p>}
+      {state.ok && <pre className="text-xs bg-white border border-line p-2 m-0 whitespace-pre-wrap break-all">{state.ok}</pre>}
     </form>
   );
 }
