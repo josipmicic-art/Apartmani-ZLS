@@ -1,26 +1,40 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-paper: #FAF9F6;
+  --color-ink: #2B2A26;
+  --color-olive: #6B6450;
+  --color-olive-dark: #4E4939;
+  --color-muted: #5F5A4E;
+  --color-faint: #6F6A5E;
+  --color-line: #E2DED5;
+  --color-field: #CFC9BC;
+  --color-sand: #E9E6DF;
+  --color-stone: #ECEAE4;
+  --color-stone-ink: #56524A;
+  --color-rust-bg: #F3E1D9;
+  --color-rust: #8A3E22;
+  --color-rust-line: #B4664A;
+  --color-gold-bg: #EEE6D2;
+  --color-gold: #6B5420;
+  --color-sage-bg: #E3E7D8;
+  --color-sage: #4A5530;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+html, body { background: var(--color-paper); color: var(--color-ink); }
+body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
+a { color: inherit; text-decoration: none; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .h-section { @apply m-0 font-serif font-normal text-[15px] tracking-[1px] uppercase text-olive-dark; }
+  .card { @apply bg-white border border-line px-4 py-3.5; }
+  .btn-primary { @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-4 font-semibold text-[15px] border cursor-pointer disabled:opacity-60 border-olive bg-olive text-white; }
+  .btn-outline { @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-4 font-semibold text-[15px] border cursor-pointer disabled:opacity-60 border-olive bg-white text-olive-dark; }
+  .btn-danger { @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-4 font-semibold text-[15px] border cursor-pointer disabled:opacity-60 bg-white text-rust border-rust-line; }
+  .field { @apply w-full min-h-[44px] border border-field px-3 text-[15px] text-ink bg-paper outline-none focus:border-olive; }
+  .label { @apply flex flex-col gap-1 text-xs text-muted; }
+  .chip { @apply inline-flex items-center min-h-[36px] px-3.5 text-[13px] font-medium border border-olive whitespace-nowrap bg-white text-olive-dark; }
+  .chip-on { @apply inline-flex items-center min-h-[36px] px-3.5 text-[13px] font-medium border border-olive whitespace-nowrap bg-olive text-white; }
 }
