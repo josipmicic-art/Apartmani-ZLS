@@ -46,7 +46,17 @@ export async function signInPassword(_: LoginState, form: FormData): Promise<Log
   const password = String(form.get("password") ?? "");
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { step: "email", email, error: "Pogrešan e-mail ili lozinka." };
+  if (error) {
+    const m = error.message;
+    const msg = /invalid login credentials/i.test(m)
+      ? "Pogrešan e-mail ili lozinka."
+      : /email not confirmed/i.test(m)
+        ? "E-mail nije potvrđen. U Supabaseu otvori korisnika i potvrdi ga (Confirm email)."
+        : /invalid api key|no api key|jwt|apikey/i.test(m)
+          ? "Aplikacija ne može spojiti na Supabase: provjeri ključeve na Vercelu."
+          : `Prijava nije uspjela: ${m}`;
+    return { step: "email", email, error: `${msg} [${m}]` };
+  }
   redirect("/");
 }
 
