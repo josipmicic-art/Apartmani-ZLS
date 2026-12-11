@@ -13,7 +13,7 @@ export default async function Objekti() {
   return (
     <>
       <Header kicker={`${properties.length} ${properties.length === 1 ? "objekt" : "objekta"} · ${units.length} apartmana`} title="Objekti"
-        right={<Link href="/postavke" aria-label="Postavke" className="text-olive-dark p-1"><IconSettings /></Link>} />
+        right={<Link href="/postavke" className="flex items-center gap-1 text-sm text-olive-dark p-1"><IconSettings /> Postavke</Link>} />
       <main className="px-5 flex flex-col gap-6">
         {properties.map((p) => {
           const us = units.filter((u) => u.property_id === p.id);
