@@ -205,7 +205,14 @@ export async function syncReservations(db: SupabaseClient, source: "cron" | "man
     // Račun može voditi i tuđe objekte: spremamo samo rezervacije naših (povezanih) apartmana.
     const { data: linked } = await db.from("units").select("rentlio_unit_id").not("rentlio_unit_id", "is", null);
     const ours = new Set((linked ?? []).map((u: { rentlio_unit_id: number }) => Number(u.rentlio_unit_id)));
-    const relevant = rows.filter((r) => ours.has(Number(r.unitsId)) && unixToISODate(r.departureDate) >= from);
+    let relevant = rows.filter((r) => ours.has(Number(r.unitsId)) && unixToISODate(r.departureDate) >= from);
+    if (!relevant.length && ours.size) {
+      // rezerva: dohvati po jedinici
+      for (const unitId of ours) {
+        const perUnit = await listAll<RentlioReservation>("/reservations", { ...params, unitsId: unitId });
+        relevant = relevant.concat(perUnit.filter((r) => Number(r.unitsId) === unitId && unixToISODate(r.departureDate) >= from));
+      }
+    }
     for (const r of relevant) await upsertReservation(db, r);
     await regenerateCleanings(db);
     const msg = ours.size
