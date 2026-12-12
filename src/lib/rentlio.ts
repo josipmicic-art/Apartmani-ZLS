@@ -96,6 +96,16 @@ export async function rentlioDiagnostics(): Promise<string> {
       ? `ID ${id} = objekt "${asProp[0].propertyName}" s jedinicama: ${asProp.map((u) => `${u.name} (#${u.id})`).join(", ")}`
       : asUnit ? `ID ${id} = jedinica "${asUnit.name}" u objektu "${asUnit.propertyName}"` : `ID ${id} nije pronađen među ${units.length} jedinica`);
   }
+  for (const id of envPropertyIds()) {
+    const ours = (await listRentlioUnits()).filter((u) => u.propertiesId === id).slice(0, 3);
+    for (const u of ours) {
+      const res = await rentlioGet<unknown>("/reservations", { unitsId: u.id, perPage: 100, order_by: "arrivalDate", order_direction: "DESC" });
+      const rows = rowsOf<RentlioReservation>(res);
+      const mine = rows.filter((r) => Number(r.unitsId) === u.id);
+      const dates = mine.map((r) => unixToISODate(r.arrivalDate)).sort();
+      lines.push(`${u.name}: ${describe(res)}, od toga ove jedinice ${mine.length}${dates.length ? `, dolasci ${dates[0]} … ${dates[dates.length - 1]}` : ""}, statusi: ${[...new Set(mine.map((r) => r.status))].join(",")}`);
+    }
+  }
   let resv = await rentlioGet<unknown>("/reservations", { dateFrom: from, dateTo: to, perPage: 5 });
   lines.push(`/reservations (${from} – ${to}) → ${describe(resv)}`);
   for (const id of envPropertyIds().slice(0, 1)) {
@@ -191,6 +201,20 @@ export async function upsertReservation(
   return unit?.id ?? null;
 }
 
+/** Rezervacije jedne jedinice čiji je odlazak nakon "from" (bez filtra po datumu, najnovije prvo). */
+async function listUnitReservations(unitId: number, from: string): Promise<RentlioReservation[]> {
+  const out: RentlioReservation[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const rows = rowsOf<RentlioReservation>(await rentlioGet<unknown>("/reservations", {
+      unitsId: unitId, perPage: 100, page, order_by: "arrivalDate", order_direction: "DESC",
+    }));
+    const mine = rows.filter((r) => Number(r.unitsId) === unitId);
+    out.push(...mine.filter((r) => unixToISODate(r.departureDate) >= from));
+    if (rows.length < 100 || mine.some((r) => unixToISODate(r.departureDate) < from)) break;
+  }
+  return out;
+}
+
 /** Puna sinkronizacija: rezervacije od prije 7 dana do 12 mjeseci unaprijed. */
 export async function syncReservations(db: SupabaseClient, source: "cron" | "manual") {
   const from = addDays(todayISO(), -7);
@@ -206,13 +230,12 @@ export async function syncReservations(db: SupabaseClient, source: "cron" | "man
     const { data: linked } = await db.from("units").select("rentlio_unit_id").not("rentlio_unit_id", "is", null);
     const ours = new Set((linked ?? []).map((u: { rentlio_unit_id: number }) => Number(u.rentlio_unit_id)));
     let relevant = rows.filter((r) => ours.has(Number(r.unitsId)) && unixToISODate(r.departureDate) >= from);
-    if (!relevant.length && ours.size) {
-      // rezerva: dohvati po jedinici
-      for (const unitId of ours) {
-        const perUnit = await listAll<RentlioReservation>("/reservations", { ...params, unitsId: unitId });
-        relevant = relevant.concat(perUnit.filter((r) => Number(r.unitsId) === unitId && unixToISODate(r.departureDate) >= from));
-      }
+    // Rentlio filtri po datumu ne vraćaju uvijek sve: dohvati i po jedinici, od najnovijih prema starijima
+    for (const unitId of ours) {
+      const perUnit = await listUnitReservations(unitId, from);
+      relevant = relevant.concat(perUnit);
     }
+    relevant = [...new Map(relevant.map((r) => [r.id, r])).values()];
     for (const r of relevant) await upsertReservation(db, r);
     await regenerateCleanings(db);
     const msg = ours.size
