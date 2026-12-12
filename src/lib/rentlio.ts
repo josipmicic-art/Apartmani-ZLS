@@ -78,19 +78,41 @@ export async function rentlioDiagnostics(): Promise<string> {
   };
   const props = await rentlioGet<unknown>("/properties");
   const lines = [`/properties → ${describe(props)}`];
-  const first = rowsOf<{ id: number }>(props)[0];
-  if (first) lines.push(`/properties/${first.id}/units → ${describe(await rentlioGet<unknown>(`/properties/${first.id}/units`))}`);
+  const ids = [...new Set([...rowsOf<{ id: number }>(props).map((p) => p.id), ...envPropertyIds()])];
+  for (const id of ids.slice(0, 3)) {
+    try {
+      lines.push(`/properties/${id}/units → ${describe(await rentlioGet<unknown>(`/properties/${id}/units`))}`);
+    } catch (e) {
+      lines.push(`/properties/${id}/units → GREŠKA ${e instanceof Error ? e.message : e}`);
+    }
+  }
   const from = addDays(todayISO(), -30);
   const to = addDays(todayISO(), 365);
-  const resv = await rentlioGet<unknown>("/reservations", { dateFrom: from, dateTo: to, perPage: 5 });
+  let resv = await rentlioGet<unknown>("/reservations", { dateFrom: from, dateTo: to, perPage: 5 });
   lines.push(`/reservations (${from} – ${to}) → ${describe(resv)}`);
+  for (const id of envPropertyIds().slice(0, 1)) {
+    resv = await rentlioGet<unknown>("/reservations", { dateFrom: from, dateTo: to, perPage: 5, propertiesId: id });
+    lines.push(`/reservations?propertiesId=${id} → ${describe(resv)}`);
+  }
   const r0 = rowsOf<Record<string, unknown>>(resv)[0];
   if (r0) lines.push(`prva rezervacija: unitsId=${r0.unitsId}, propertiesId=${r0.propertiesId}, unitName=${JSON.stringify(r0.unitName ?? "")}`);
   return lines.join("\n");
 }
 
-export async function listRentlioUnits(): Promise<(RentlioUnit & { propertyName: string })[]> {
+/** ID-jevi objekata iz varijable RENTLIO_PROPERTY_IDS (npr. "28766"), ako /properties ne vraća ništa. */
+function envPropertyIds(): number[] {
+  return (process.env.RENTLIO_PROPERTY_IDS ?? "").split(",").map((s) => Number(s.trim())).filter(Boolean);
+}
+
+async function getProperties(): Promise<RentlioProperty[]> {
   const props = await listAll<RentlioProperty>("/properties");
+  const known = new Set(props.map((p) => p.id));
+  for (const id of envPropertyIds()) if (!known.has(id)) props.push({ id, name: `Objekt ${id}` });
+  return props;
+}
+
+export async function listRentlioUnits(): Promise<(RentlioUnit & { propertyName: string })[]> {
+  const props = await getProperties();
   const units: (RentlioUnit & { propertyName: string })[] = [];
   for (const p of props) {
     const us = await listAll<RentlioUnit>(`/properties/${p.id}/units`);
@@ -151,13 +173,11 @@ export async function syncReservations(db: SupabaseClient, source: "cron" | "man
   const to = addDays(todayISO(), 370);
   try {
     // dateFrom filtrira po dolasku, dateTo po odlasku; oba moraju biti postavljena
-    const rows = await listAll<RentlioReservation>("/reservations", {
-      dateFrom: addDays(from, -60),
-      dateTo: to,
-      perPage: 100,
-      order_by: "arrivalDate",
-      order_direction: "ASC",
-    });
+    const params = { dateFrom: addDays(from, -60), dateTo: to, perPage: 100, order_by: "arrivalDate", order_direction: "ASC" };
+    let rows = await listAll<RentlioReservation>("/reservations", params);
+    if (!rows.length) {
+      for (const id of envPropertyIds()) rows = rows.concat(await listAll<RentlioReservation>("/reservations", { ...params, propertiesId: id }));
+    }
     // Račun može voditi i tuđe objekte: spremamo samo rezervacije naših (povezanih) apartmana.
     const { data: linked } = await db.from("units").select("rentlio_unit_id").not("rentlio_unit_id", "is", null);
     const ours = new Set((linked ?? []).map((u: { rentlio_unit_id: number }) => Number(u.rentlio_unit_id)));
