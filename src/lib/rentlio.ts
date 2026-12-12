@@ -88,6 +88,14 @@ export async function rentlioDiagnostics(): Promise<string> {
   }
   const from = addDays(todayISO(), -30);
   const to = addDays(todayISO(), 365);
+  for (const id of envPropertyIds()) {
+    const units = await listRentlioUnits();
+    const asProp = units.filter((u) => u.propertiesId === id);
+    const asUnit = units.find((u) => u.id === id);
+    lines.push(asProp.length
+      ? `ID ${id} = objekt "${asProp[0].propertyName}" s jedinicama: ${asProp.map((u) => `${u.name} (#${u.id})`).join(", ")}`
+      : asUnit ? `ID ${id} = jedinica "${asUnit.name}" u objektu "${asUnit.propertyName}"` : `ID ${id} nije pronađen među ${units.length} jedinica`);
+  }
   let resv = await rentlioGet<unknown>("/reservations", { dateFrom: from, dateTo: to, perPage: 5 });
   lines.push(`/reservations (${from} – ${to}) → ${describe(resv)}`);
   for (const id of envPropertyIds().slice(0, 1)) {
@@ -111,13 +119,29 @@ async function getProperties(): Promise<RentlioProperty[]> {
   return props;
 }
 
-export async function listRentlioUnits(): Promise<(RentlioUnit & { propertyName: string })[]> {
+type UnitWithProperty = RentlioUnit & { propertyName: string; preferred: boolean };
+let unitsCache: { at: number; units: UnitWithProperty[] } | null = null;
+
+/**
+ * Sve jedinice s računa (račun može voditi desetke objekata). Rezultat se pamti 10 minuta.
+ * Jedinice čiji objekt ili jedinica ima ID iz RENTLIO_PROPERTY_IDS idu na vrh popisa.
+ */
+export async function listRentlioUnits(): Promise<UnitWithProperty[]> {
+  if (unitsCache && Date.now() - unitsCache.at < 10 * 60 * 1000) return unitsCache.units;
   const props = await getProperties();
-  const units: (RentlioUnit & { propertyName: string })[] = [];
-  for (const p of props) {
-    const us = await listAll<RentlioUnit>(`/properties/${p.id}/units`);
-    units.push(...us.map((u) => ({ ...u, propertyName: p.name })));
+  const wanted = new Set(envPropertyIds());
+  const units: UnitWithProperty[] = [];
+  // po 5 zahtjeva odjednom, zbog Rentlio ograničenja (15 zahtjeva/s)
+  for (let i = 0; i < props.length; i += 5) {
+    const batch = props.slice(i, i + 5);
+    const results = await Promise.all(batch.map((p) => listAll<RentlioUnit>(`/properties/${p.id}/units`).catch(() => [])));
+    results.forEach((us, j) => {
+      const p = batch[j];
+      us.forEach((u) => units.push({ ...u, propertyName: p.name, preferred: wanted.has(p.id) || wanted.has(u.id) }));
+    });
   }
+  units.sort((a, b) => Number(b.preferred) - Number(a.preferred) || a.propertyName.localeCompare(b.propertyName, "hr") || a.name.localeCompare(b.name, "hr"));
+  unitsCache = { at: Date.now(), units };
   return units;
 }
 
