@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { syncReservations } from "@/lib/rentlio";
 import { requireMember } from "@/lib/auth";
 import { getUnits, unitMap } from "@/lib/data";
 import { addDays, longDate, shortDate, todayISO } from "@/lib/dates";
@@ -23,6 +26,12 @@ type CleaningRow = Cleaning & { checkout: Pick<Reservation, "guest_name"> | null
 export default async function Danas() {
   const { supabase, profile } = await requireMember();
   if (profile.role !== "owner") redirect("/zadaci");
+
+  // Ako zadnja sinkronizacija s Rentliom nije bila u zadnjih sat vremena, pokreni je u pozadini.
+  const { data: lastSync } = await supabase.from("sync_log").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!lastSync || Date.now() - Date.parse(lastSync.created_at) > 60 * 60 * 1000) {
+    after(async () => { await syncReservations(createAdminClient(), "manual"); });
+  }
 
   const today = todayISO();
   const tomorrow = addDays(today, 1);
