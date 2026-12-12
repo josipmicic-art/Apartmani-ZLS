@@ -30,7 +30,8 @@ export async function POST(request: Request) {
 
   if (RESERVATION_EVENTS.has(ev.type) && ev.payload?.id) {
     try {
-      await upsertReservation(db, ev.payload, { forceCanceled: CANCEL_EVENTS.has(ev.type) });
+      const unitId = await upsertReservation(db, ev.payload, { forceCanceled: CANCEL_EVENTS.has(ev.type) });
+      if (!unitId) return NextResponse.json({ ok: true, ignored: "nije naš apartman" });
       await regenerateCleanings(db);
       await db.from("sync_log").insert({ source: "webhook", ok: true, message: `${ev.type} #${ev.payload.id}` });
     } catch (e) {
