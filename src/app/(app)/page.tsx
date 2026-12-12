@@ -12,6 +12,10 @@ import { HeroHeader } from "@/components/Header";
 import { hr, guests } from "@/i18n/hr";
 import type { Cleaning, MaintenanceItem, Reservation } from "@/lib/types";
 
+function isStale(ts: string | undefined) {
+  return !ts || new Date().getTime() - Date.parse(ts) > 60 * 60 * 1000;
+}
+
 function greeting() {
   const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zagreb", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
   return h < 11 ? "Dobro jutro" : h < 18 ? "Dobar dan" : "Dobra večer";
@@ -29,7 +33,7 @@ export default async function Danas() {
 
   // Ako zadnja sinkronizacija s Rentliom nije bila u zadnjih sat vremena, pokreni je u pozadini.
   const { data: lastSync } = await supabase.from("sync_log").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (!lastSync || Date.now() - Date.parse(lastSync.created_at) > 60 * 60 * 1000) {
+  if (isStale(lastSync?.created_at)) {
     after(async () => { await syncReservations(createAdminClient(), "manual"); });
   }
 
